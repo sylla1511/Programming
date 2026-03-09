@@ -1,0 +1,43 @@
+day,hour,waves_size,wind_speed,wind_direction
+Vendredi 30 Janvier,06:00,1.4 - 2.6,43,Orientation vent Ouest
+Vendredi 30 Janvier,09:00,0.9 - 3.7,38,Orientation vent Ouest
+Vendredi 30 Janvier,12:00,1.4 - 4.3,37,Orientation vent Sud Sud Ouest
+Vendredi 30 Janvier,15:00,0.8 - 4.4,48,Orientation vent Sud Ouest
+Vendredi 30 Janvier,18:00,0.4 - 5.4,37,Orientation vent Ouest Sud Ouest
+Vendredi 30 Janvier,21:00,0.3 - 5.9,34,Orientation vent Ouest Sud Ouest
+Samedi 31 Janvier,06:00,0.5 - 5.6,42,Orientation vent Ouest
+Samedi 31 Janvier,09:00,0.2 - 5.8,24,Orientation vent Ouest
+Samedi 31 Janvier,12:00,0.1 - 5.6,29,Orientation vent Ouest
+Samedi 31 Janvier,15:00,0.2 - 5.5,42,Orientation vent Ouest Nord Ouest
+Samedi 31 Janvier,18:00,0.7 - 5.0,39,Orientation vent Ouest Nord Ouest
+Samedi 31 Janvier,21:00,0.7 - 5.2,40,Orientation vent Ouest Nord Ouest
+Dimanche 1 Février,06:00,0.1 - 4.5,19,Orientation vent Ouest
+Dimanche 1 Février,09:00,0.1 - 4.2,23,Orientation vent Ouest Sud Ouest
+Dimanche 1 Février,12:00,0.1 - 3.9,32,Orientation vent Ouest Sud Ouest
+Dimanche 1 Février,15:00,0.3 - 3.6,29,Orientation vent Sud Ouest
+Dimanche 1 Février,18:00,0.9 - 3.2,26,Orientation vent Sud Ouest
+Dimanche 1 Février,21:00,0.5 - 3.3,20,Orientation vent Ouest Sud Ouest
+Lundi 2 Février,06:00,1.2 - 2.6,23,Orientation vent Sud Est
+Lundi 2 Février,09:00,1.6 - 2.2,27,Orientation vent Sud Est
+Lundi 2 Février,12:00,0.7 - 2.4,25,Orientation vent Sud Est
+Lundi 2 Février,15:00,0.6 - 2.4,25,Orientation vent Sud Sud Est
+Lundi 2 Février,18:00,1.0 - 2.3,26,Orientation vent Ouest Sud Ouest
+Lundi 2 Février,21:00,0.5 - 2.4,42,Orientation vent Ouest
+Mardi 3 Février,06:00,1.1 - 2.9,23,Orientation vent Ouest Sud Ouest
+Mardi 3 Février,09:00,0.6 - 3.0,20,Orientation vent Sud Sud Ouest
+Mardi 3 Février,12:00,0.0 - 3.1,31,Orientation vent Sud Sud Ouest
+Mardi 3 Février,15:00,0.2 - 3.2,30,Orientation vent Sud Sud Ouest
+Mardi 3 Février,18:00,0.6 - 3.4,22,Orientation vent Sud
+Mardi 3 Février,21:00,0.6 - 3.6,17,Orientation vent Sud Sud Est
+Mercredi 4 Février,06:00,0.4 - 3.8,14,Orientation vent Est Sud Est
+Mercredi 4 Février,09:00,0.5 - 3.6,15,Orientation vent Est Sud Est
+Mercredi 4 Février,12:00,0.2 - 3.4,15,Orientation vent Sud Sud Est
+Mercredi 4 Février,15:00,0.3 - 3.2,20,Orientation vent Sud
+Mercredi 4 Février,18:00,0.4 - 3.1,18,Orientation vent Sud
+Mercredi 4 Février,21:00,0.4 - 2.9,17,Orientation vent Sud Sud Est
+Jeudi 5 Février,06:00,0.2 - 2.2,24,Orientation vent Sud Est
+Jeudi 5 Février,09:00,0.2 - 1.9,25,Orientation vent Est Sud Est
+Jeudi 5 Février,12:00,0.3 - 1.7,24,Orientation vent Est Sud Est
+Jeudi 5 Février,15:00,0.4 - 1.6,12,Orientation vent Sud Sud Est
+Jeudi 5 Février,18:00,0.5 - 1.5,21,Orientation vent Ouest Sud Ouest
+Jeudi 5 Février,21:00,0.7 - 1.4,28,Orientation vent Ouest Sud Ouest

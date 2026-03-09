@@ -1,0 +1,404 @@
+---
+title: "🏄 Surf Conditions Dashboard - Lacanau"
+output: 
+  flexdashboard::flex_dashboard:
+    orientation: columns
+    vertical_layout: fill
+    theme: cosmo
+    social: menu
+    source_code: embed
+---
+
+```{r setup, include=FALSE}
+library(flexdashboard)
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(DT)
+library(knitr)
+library(plotly)
+library(htmltools)
+library(stringr)
+library(lubridate)
+
+
+```
+
+
+```{r run_python_script, include=FALSE}
+# Execute Python script to get fresh data
+python_cmd <- Sys.which("python")
+script_py <- "run_surf_scrap.py"
+
+url_spot   <- "https://www.surf-report.com/meteo-surf/lacanau-s1043.html"
+
+dir.create("data", showWarnings = FALSE)
+csv_out <- file.path("data", "surf_conditions_extract.csv")
+
+# --- RUN PYTHON SCRAPER  ---
+system2(python_cmd, args = c(script_py, "--url", url_spot, "--out", csv_out))
+
+
+```
+
+```{r load_data, include=FALSE}
+# Load data
+surf_data <- readr::read_csv(csv_out, show_col_types = FALSE)
+
+surf_data <- surf_data %>%
+  rename(
+    Date = day,
+    Time = hour,
+    Wave_Height = waves_size,
+    Wind_Speed = wind_speed,
+    Wind_Direction = wind_direction
+  ) %>%
+  mutate(
+  Time = substr(as.character(Time), 1, 5),
+  DateTime = lubridate::parse_date_time(
+  paste(Date, "2026", Time),
+  orders = "A d B Y HM",
+  locale = "fr_FR",
+  tz = "Europe/Paris"
+)
+
+)
+
+# Process waves (separate min and max)
+surf_data <- surf_data %>%
+  separate(
+    col = Wave_Height,
+    into = c("Wave_Min", "Wave_Max"),
+    sep = "-",
+    remove = FALSE
+  ) %>%
+  mutate(
+    Wave_Min = as.numeric(trimws(Wave_Min)),
+    Wave_Max = as.numeric(trimws(Wave_Max)),
+    Average_Height = (Wave_Min + Wave_Max) / 2,
+    Wind_Speed = as.numeric(Wind_Speed),
+    North = grepl("Nord|North", Wind_Direction, ignore.case = TRUE),
+    Quality_Label = case_when(
+      is.na(Average_Height) | is.na(Wind_Speed) ~ "Unknown",
+      Average_Height >= 1.0 & Wind_Speed >= 30 & North ~ "Excellent ⭐⭐⭐",
+      Average_Height >= 1.0 & Wind_Speed >= 30 ~ "Very Good ⭐⭐",
+      Average_Height >= 1.0 & North ~ "Good ⭐",
+      Wind_Speed >= 30 & North ~ "Average",
+      Average_Height >= 0.8 ~ "Fair",
+      TRUE ~ "Poor"
+    )
+  )
+
+# Calculate quality score
+# ---- SEA QUALITY SCORE (prof rules) ----
+GOOD_WAVE <- 1.0
+OK_WIND   <- 50.0
+
+surf_data <- surf_data %>%
+  mutate(
+    wave_score = pmin(Average_Height / GOOD_WAVE, 1),       # 0..1
+    wind_score = 1 - pmin(Wind_Speed / OK_WIND, 1),         # 0..1 (best when low wind)
+    dir_score  = if_else(North, 1, 0),                      # 1 if Nord
+    Quality_Score = round(100 * (0.50*wave_score + 0.40*wind_score + 0.10*dir_score), 0)
+  )
+
+
+# BEST MOMENT = max Quality_Score (tie-break: higher waves, then lower wind)
+best_moment <- surf_data %>%
+  filter(!is.na(Quality_Score), !is.na(Average_Height), !is.na(Wind_Speed)) %>%
+  arrange(desc(Quality_Score), desc(Average_Height), Wind_Speed) %>%
+  slice(1)
+
+
+# Highest wave
+max_wave <- surf_data %>%
+  filter(!is.na(Average_Height)) %>%
+  arrange(desc(Average_Height)) %>%
+  slice(1)
+
+# Statistics by day
+stats_by_day <- surf_data %>%
+  group_by(Date) %>%
+  summarise(
+    Avg_Waves = mean(Average_Height, na.rm = TRUE),
+    Avg_Wind = mean(Wind_Speed, na.rm = TRUE),
+    Avg_Score = mean(Quality_Score, na.rm = TRUE),
+    Best_Score = max(Quality_Score, na.rm = TRUE),
+    .groups = 'drop'
+  )
+```
+
+Column {data-width=650}
+-----------------------------------------------------------------------
+
+### 🌊 Wave Height Over Time (Hover for details)
+
+```{r prep_plot_data, include=FALSE}
+# Keep only rows with a valid DateTime (required for ggplot/plotly)
+surf_plot <- surf_data %>% 
+  filter(!is.na(DateTime)) %>%
+  arrange(DateTime)
+
+# Build axis breaks ONLY from existing observations (so no "fake hours")
+n_breaks <- 8  # you can adjust (6 to 10 is usually readable)
+if (nrow(surf_plot) > 0) {
+  idx <- unique(round(seq(1, nrow(surf_plot), length.out = min(n_breaks, nrow(surf_plot)))))
+  x_breaks <- surf_plot$DateTime[idx]
+} else {
+  x_breaks <- NULL
+}
+```
+
+```{r}
+# Interactive chart with Plotly
+p1 <- ggplot(surf_plot, aes(x = DateTime, 
+                            y = Average_Height, group = 1)) +
+  scale_x_datetime(
+  breaks = x_breaks,
+  date_labels = "%a %d %H:%M",
+  position = "top"
+) +
+  geom_ribbon(aes(ymin = Wave_Min, ymax = Wave_Max), 
+              fill = "#2E86AB", alpha = 0.2) +
+  geom_line(color = "#2E86AB", size = 1.2) +
+  geom_point(aes(color = Quality_Label, 
+                 text = paste0("📅 ", Date, " at ", Time, "<br>",
+                              "🌊 Waves: ", round(Average_Height, 2), "m<br>",
+                              "   Min-Max: ", Wave_Min, "m - ", Wave_Max, "m<br>",
+                              "⭐ Quality: ", Quality_Label, "<br>",
+                              "💯 Score: ", Quality_Score, "/100")), 
+             size = 3) +
+  geom_hline(yintercept = 1.0, linetype = "dashed", color = "red", size = 0.8) +
+  scale_color_manual(values = c(
+    "Excellent ⭐⭐⭐" = "#00C853",
+    "Very Good ⭐⭐" = "#64DD17",
+    "Good ⭐" = "#FFC107",
+    "Average" = "#FF9800",
+    "Fair" = "#FF5722",
+    "Poor" = "#F44336",
+    "Unknown" = "#9E9E9E"
+  )) +
+  labs(
+    x = "",
+    y = "Wave Height (m)",
+    color = "Quality"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 8),
+    legend.position = "top",
+    legend.direction = "horizontal",
+    legend.title = element_text(size = 9),
+    legend.text  = element_text(size = 9)
+  )
+
+
+ggplotly(p1, tooltip = "text") %>%
+  layout(
+    hovermode = "closest",
+    llegend = list(
+  orientation = "h",
+  x = 0, xanchor = "left",
+  y = 1.15, yanchor = "top"
+)
+  )
+```
+
+### 💨 Wind Speed Over Time (Click legend to filter)
+
+```{r}
+p2 <- ggplot(surf_plot, aes(x = DateTime, 
+                            y = Wind_Speed, group = 1)) +
+  scale_x_datetime(
+  breaks = x_breaks,
+  date_labels = "%a %d %H:%M",
+  position = "top"
+) +
+  geom_line(color = "#06A77D", size = 1.2) +
+  geom_point(aes(color = North, 
+                 text = paste0("📅 ", Date, " at ", Time, "<br>",
+                              "💨 Wind: ", Wind_Speed, " km/h<br>",
+                              "🧭 Direction: ", Wind_Direction, "<br>",
+                              ifelse(North, "✅ North Wind (optimal)", "⚠️ Other direction"))), 
+             size = 3) +
+  geom_hline(yintercept = 50, linetype = "dashed", color = "orange", size = 0.8) +
+  geom_hline(yintercept = 30, linetype = "dashed", color = "green", size = 0.8) +
+  scale_color_manual(values = c("FALSE" = "#FF6B6B", "TRUE" = "#06A77D"),
+                     labels = c("Other direction", "North Wind ✅")) +
+  labs(
+    x = "",
+    y = "Wind Speed (km/h)",
+    color = "Direction"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 8),
+    legend.position = "bottom"
+  )
+
+ggplotly(p2, tooltip = "text") %>%
+  layout(
+    hovermode = "closest",
+    legend = list(orientation = "h", y = -0.2)
+  )
+```
+
+Column {data-width=350}
+-----------------------------------------------------------------------
+
+
+### 🏆 Best moment to practice (coming week)
+
+```{r}
+valueBox(
+  value = paste(best_moment$Date, best_moment$Time),
+  caption = paste0(
+    "Avg waves: ", round(best_moment$Average_Height, 2), " m | ",
+    "Wind: ", best_moment$Wind_Speed, " km/h | ",
+    "Dir: ", best_moment$Wind_Direction
+  ),
+  icon = "fa-star",
+  color = "primary"
+)
+```
+
+### 🌊 Highest Wave of the Week
+
+```{r}
+valueBox(
+  value = paste0(round(max_wave$Average_Height, 2), " m"),
+  caption = paste(max_wave$Date, "-", max_wave$Time, "|", 
+                  max_wave$Wave_Min, "m -", max_wave$Wave_Max, "m"),
+  icon = "fa-water",
+  color = if(max_wave$Average_Height >= 1.5) "success" 
+          else if(max_wave$Average_Height >= 1.0) "info" 
+          else "warning"
+)
+```
+
+### 📊 gauge best_moment Score
+
+```{r}
+gauge(
+  value = best_moment$Quality_Score,
+  min = 0,
+  max = 100,
+  symbol = "%",
+  sectors = gaugeSectors(
+    danger  = c(0, 40),
+    warning = c(40, 70),
+    success = c(70, 100)
+  ),
+  label = "Sea quality grade (best moment)"
+)
+```
+
+### 📅 Daily Statistics
+
+```{r}
+stats_by_day %>%
+  mutate(
+    Avg_Waves = round(Avg_Waves, 2),
+    Avg_Wind = round(Avg_Wind, 1),
+    Avg_Score = round(Avg_Score, 0)
+  ) %>%
+  rename(
+    "📅 Day" = Date,
+    "🌊 Avg Waves" = Avg_Waves,
+    "💨 Avg Wind" = Avg_Wind,
+    "📊 Avg Score" = Avg_Score,
+    "⭐ Best Score" = Best_Score
+  ) %>%
+  datatable(
+    options = list(
+      pageLength = 7,
+      dom = 't',
+      columnDefs = list(list(className = 'dt-center', targets = "_all"))
+    ),
+    rownames = FALSE
+  ) %>%
+  formatStyle(
+    '⭐ Best Score',
+    backgroundColor = styleInterval(
+      cuts = c(50, 80),
+      values = c('#ffcccc', '#fff3cd', '#d4edda')
+    )
+  ) %>%
+  formatStyle(
+    '📊 Avg Score',
+    color = styleInterval(
+      cuts = c(50, 80),
+      values = c('#d32f2f', '#f57c00', '#388e3c')
+    ),
+    fontWeight = 'bold'
+  )
+```
+
+Column {data-width=650}
+-----------------------------------------------------------------------
+
+### 📋 Detailed Forecast (Interactive - Sort, Filter, Search)
+
+```{r}
+surf_data %>%
+  select(Date, Time, Wave_Height, Wind_Direction, Quality_Score, Quality_Label) %>%
+  filter(
+    !is.na(Date), !is.na(Time),
+    !is.na(Wave_Height), Wave_Height != "",
+    !is.na(Wind_Direction), Wind_Direction != ""
+  ) %>%
+  rename(
+    "📅 Day"       = Date,
+    "🕐 Hour"      = Time,
+    "🌊 WaveSize"  = Wave_Height,
+    "🧭 Direction" = Wind_Direction,
+    "⭐ Score"     = Quality_Score,
+    "🎯 Quality"   = Quality_Label
+  ) %>%
+  datatable(
+    extensions = 'Buttons',
+    options = list(
+      pageLength = 15,
+      scrollY = "500px",
+      scrollX = TRUE,
+      dom = 'Bfrtip',
+      buttons = c('copy', 'csv', 'excel'),
+      columnDefs = list(
+        list(className = 'dt-center', targets = c(1, 2, 4)),
+        list(width = '140px', targets = 0),
+        list(width = '90px',  targets = 1),
+        list(width = '110px', targets = 2),
+        list(width = '220px', targets = 3),
+        list(width = '80px',  targets = 4),
+        list(width = '140px', targets = 5)
+      ),
+      initComplete = JS(
+        "function(settings, json) {",
+        "$(this.api().table().header()).css({'background-color': '#667eea', 'color': '#fff'});",
+        "}"
+      )
+    ),
+    filter = 'top',
+    rownames = FALSE,
+    class = 'cell-border stripe hover'
+  ) %>%
+  # ✅ garde le style Score (bar)
+  formatStyle(
+    '⭐ Score',
+    background = styleColorBar(range(surf_data$Quality_Score, na.rm = TRUE), '#667eea'),
+    backgroundSize = '100% 90%',
+    backgroundRepeat = 'no-repeat',
+    backgroundPosition = 'center',
+    fontWeight = 'bold'
+  ) %>%
+  # ✅ garde le style Quality (couleur par label)
+  formatStyle(
+    '🎯 Quality',
+    backgroundColor = styleEqual(
+      c("Excellent ⭐⭐⭐", "Very Good ⭐⭐", "Good ⭐", "Average", "Fair", "Poor", "Unknown"),
+      c('#00C853', '#64DD17', '#FFC107', '#FF9800', '#FF5722', '#F44336', '#9E9E9E')
+    ),
+    color = 'white',
+    fontWeight = 'bold'
+  )
+```
